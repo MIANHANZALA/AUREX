@@ -1,0 +1,7 @@
+{
+  "name": "com.aurex.downloader",
+  "description": "AUREX Downloader native messaging host",
+  "path": "REPLACE_WITH_INSTALLED_PATH\\aurex-native-host.exe",
+  "type": "stdio",
+  "allowed_origins": []
+}

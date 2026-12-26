@@ -1,0 +1,9 @@
+pub mod browser_integration;
+pub mod categories;
+pub mod dashboard;
+pub mod download_details;
+pub mod downloads;
+pub mod queue_manager;
+pub mod scheduler;
+pub mod settings;
+pub mod video_downloader;

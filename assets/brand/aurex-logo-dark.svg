@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="960" height="256" role="img" aria-label="AUREX dark logo">
+  <title>AUREX Logo (Dark Variant)</title>
+  <defs>
+    <linearGradient id="ax-left-d" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="50%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#8794A4"/>
+    </linearGradient>
+    <linearGradient id="ax-right-d" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="52%" stop-color="#A0AEC0"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="ax-bar-d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="58%" stop-color="#D1DAE6"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="256" rx="16" fill="#07090D"/>
+  <g id="aurex-mark-d" transform="translate(18, 0) scale(0.92) translate(0, 11)">
+    <path d="M108 26 L128 26 L128 78 L72 224 L32 224 Z" fill="url(#ax-left-d)"/>
+    <path d="M128 26 L148 26 L224 224 L184 224 L128 78 Z" fill="url(#ax-right-d)"/>
+    <path d="M92 146 L128 166 L164 146 L174 172 L128 198 L82 172 Z" fill="url(#ax-bar-d)"/>
+  </g>
+  <g id="aurex-wordmark-d" transform="translate(10, 0)" fill="#E8EDF5" fill-rule="evenodd">
+    <path d="M312 68 H338 L392 192 H366 L354 162 H296 L284 192 H258 Z M305 138 H345 L325 90 Z"/>
+    <path d="M416 68 H442 V146 C442 162 452 170 468 170 C484 170 494 162 494 146 V68 H520 V148 C520 178 499 194 468 194 C437 194 416 178 416 148 Z"/>
+    <path d="M554 68 H616 C643 68 659 83 659 107 C659 126 648 139 630 144 L662 192 H632 L603 147 H580 V192 H554 Z M580 91 V124 H612 C626 124 633 118 633 107 C633 97 626 91 612 91 Z"/>
+    <path d="M688 68 H778 V91 H714 V118 H768 V141 H714 V169 H780 V192 H688 Z"/>
+    <path d="M802 68 H832 L855 106 L878 68 H908 L871 128 L910 192 H880 L855 151 L830 192 H800 L839 128 Z"/>
+  </g>
+</svg>

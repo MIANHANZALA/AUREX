@@ -1,0 +1,23 @@
+# Build artifacts
+/target/
+/dist/
+*.pdb
+
+# SQLite local databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Browser extension build/deps
+/browser-extension/node_modules/
+/browser-extension/dist/
+
+# Logs & temporary files
+*.log
+*.aurex.part
+*.tmp
+.DS_Store
+Thumbs.db

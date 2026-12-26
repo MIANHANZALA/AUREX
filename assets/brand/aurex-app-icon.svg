@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="AUREX application icon">
+  <title>AUREX Application Icon</title>
+  <defs>
+    <linearGradient id="ax-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131926"/>
+      <stop offset="100%" stop-color="#07090D"/>
+    </linearGradient>
+    <linearGradient id="ax-left-i" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6F9FC"/>
+      <stop offset="48%" stop-color="#C8D2DE"/>
+      <stop offset="100%" stop-color="#7E8C9E"/>
+    </linearGradient>
+    <linearGradient id="ax-right-i" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#DCE4EE"/>
+      <stop offset="52%" stop-color="#9BA8B9"/>
+      <stop offset="100%" stop-color="#616E80"/>
+    </linearGradient>
+    <linearGradient id="ax-bar-i" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#D1DAE6"/>
+      <stop offset="100%" stop-color="#8C99AA"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#ax-bg)" stroke="#273247" stroke-width="4"/>
+  <g transform="translate(28, 28) scale(0.78)">
+    <path d="M108 26 L128 26 L128 78 L72 224 L32 224 Z" fill="url(#ax-left-i)"/>
+    <path d="M128 26 L148 26 L224 224 L184 224 L128 78 Z" fill="url(#ax-right-i)"/>
+    <path d="M92 146 L128 166 L164 146 L174 172 L128 198 L82 172 Z" fill="url(#ax-bar-i)"/>
+  </g>
+</svg>

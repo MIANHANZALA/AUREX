@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a crash, failed download, browser integration issue, or UI defect.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open AUREX...
+        2. Start download...
+        3. Observe error...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AUREX version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: renderer
+    attributes:
+      label: Rendering engine
+      options:
+        - Automatic
+        - Hardware Accelerated (WGPU)
+        - Power Saving (Tiny-Skia)
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics (optional)
+      description: Never paste cookies, authentication headers, passwords, or private signed URLs.
