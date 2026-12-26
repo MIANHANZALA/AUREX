@@ -90,7 +90,8 @@ pub fn verify_handle_confined(file: &File, canonical_root: &Path) -> io::Result<
         }
         let final_path = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
         let final_path = normalize_windows_path(&final_path);
-        let root = normalize_windows_path(canonical_root);
+        let canonical = std::fs::canonicalize(canonical_root)?;
+        let root = normalize_windows_path(&canonical);
         if final_path.parent().is_none_or(|p| !p.starts_with(&root)) {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
