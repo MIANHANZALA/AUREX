@@ -8,6 +8,6 @@
   },
   "devDependencies": {
     "typescript": "^5.7.0",
-    "@types/chrome": "^0.0.287"
+    "@types/chrome": "^0.3.10"
   }
 }
