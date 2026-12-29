@@ -8,7 +8,7 @@ use aurex::security::{
 use sha2::{Digest, Sha256};
 use std::sync::{
     Arc,
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -791,6 +791,134 @@ async fn flaky_503_retries_and_succeeds() {
             .any(|event| matches!(event, Ok(DownloadEvent::Completed { .. })))
     );
     assert!(verify_sha256(&dest, &hex::encode(Sha256::digest(payload))).unwrap());
+}
+
+#[tokio::test]
+async fn too_many_requests_without_retry_after_backs_off_and_succeeds() {
+    let payload = b"429 retry payload".to_vec();
+    let expected = hex::encode(Sha256::digest(&payload));
+    let data = payload.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut count = 0;
+        while let Ok((mut socket, _)) = listener.accept().await {
+            count += 1;
+            let mut buf = [0; 1024];
+            let _ = socket.read(&mut buf).await;
+            if count == 1 {
+                let _ = socket.write_all(b"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            } else {
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    data.len()
+                );
+                let _ = socket.write_all(header.as_bytes()).await;
+                let _ = socket.write_all(&data).await;
+                break;
+            }
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("429-retry.bin");
+    let started = std::time::Instant::now();
+    let events = collect(
+        DownloadEngine::new(DownloadConfig {
+            parallelism: 1,
+            ..Default::default()
+        })
+        .unwrap(),
+        format!("http://{addr}/"),
+        &dest,
+    )
+    .await;
+    assert!(started.elapsed() >= std::time::Duration::from_millis(900));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Ok(DownloadEvent::Completed { .. })))
+    );
+    assert!(verify_sha256(&dest, &expected).unwrap());
+}
+
+#[tokio::test]
+async fn parallel_429_falls_back_to_single_connection_and_succeeds() {
+    let payload = vec![37_u8; 9 * 1024 * 1024];
+    let expected = hex::encode(Sha256::digest(&payload));
+    let data = Arc::new(payload);
+    let active = Arc::new(AtomicUsize::new(0));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server_data = data.clone();
+    let server_active = active.clone();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let data = server_data.clone();
+            let active = server_active.clone();
+            tokio::spawn(async move {
+                let mut buf = [0_u8; 4096];
+                let n = socket.read(&mut buf).await.unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]);
+                let range = request
+                    .lines()
+                    .find_map(|line| {
+                        line.strip_prefix("Range: ")
+                            .or_else(|| line.strip_prefix("range: "))
+                    })
+                    .unwrap_or("")
+                    .trim();
+                let Some(range) = range.strip_prefix("bytes=") else {
+                    let _ = socket.write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    return;
+                };
+                let (start, end) = range.split_once('-').unwrap();
+                let start: usize = start.parse().unwrap();
+                let end = end.parse::<usize>().unwrap().min(data.len() - 1);
+                let probe = start == 0 && end == 0;
+                let concurrent = if probe {
+                    false
+                } else {
+                    active.fetch_add(1, Ordering::SeqCst);
+                    tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                    active.load(Ordering::SeqCst) > 1
+                };
+                if concurrent {
+                    let _ = socket.write_all(b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 0\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                } else {
+                    let body = &data[start..=end];
+                    let header = format!(
+                        "HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        data.len(),
+                        body.len()
+                    );
+                    let _ = socket.write_all(header.as_bytes()).await;
+                    let _ = socket.write_all(body).await;
+                }
+                if !probe {
+                    active.fetch_sub(1, Ordering::SeqCst);
+                }
+            });
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("parallel-429.bin");
+    let events = collect(
+        DownloadEngine::new(DownloadConfig {
+            parallelism: 8,
+            max_retries: 1,
+            ..Default::default()
+        })
+        .unwrap(),
+        format!("http://{addr}/"),
+        &dest,
+    )
+    .await;
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Ok(DownloadEvent::Completed { .. })))
+    );
+    assert!(verify_sha256(&dest, &expected).unwrap());
 }
 
 #[tokio::test]

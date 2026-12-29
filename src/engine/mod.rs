@@ -383,7 +383,7 @@ impl DownloadEngine {
         &self,
         raw_url: String,
         destination: PathBuf,
-        control: watch::Receiver<Control>,
+        mut control: watch::Receiver<Control>,
         events: tokio::sync::mpsc::Sender<Result<DownloadEvent, DownloadError>>,
         initial_response: Option<reqwest::Response>,
     ) -> Result<(), DownloadError> {
@@ -576,7 +576,7 @@ impl DownloadEngine {
         let paused = Arc::new(AtomicU64::new(0));
         let started_at = Arc::new(Instant::now());
 
-        let result = if parallel && reusable_segments.is_none() {
+        let mut result = if parallel && reusable_segments.is_none() {
             let Some(size) = total else {
                 return Err(DownloadError::InvalidRange);
             };
@@ -738,14 +738,14 @@ impl DownloadEngine {
             }
             fetch_stream(
                 self.client.clone(),
-                url,
+                url.clone(),
                 file.clone(),
                 progress.clone(),
                 paused.clone(),
                 control.clone(),
                 events.clone(),
                 total,
-                started_at,
+                started_at.clone(),
                 self.speed_limit,
                 self.global_speed_limit.clone(),
                 self.queue_speed_limit.clone(),
@@ -761,6 +761,129 @@ impl DownloadEngine {
             )
             .await
         };
+        if parallel
+            && matches!(
+                result,
+                Err(DownloadError::HttpStatus(
+                    reqwest::StatusCode::TOO_MANY_REQUESTS
+                ))
+            )
+        {
+            cancellable_retry_sleep(
+                Duration::from_secs(1),
+                &mut control,
+                &paused,
+                &progress,
+                total,
+                &events,
+            )
+            .await?;
+            let segments = metadata.lock().await.segments.clone();
+            progress.store(
+                segments
+                    .iter()
+                    .map(|seg| seg.current.saturating_sub(seg.start))
+                    .sum(),
+                Ordering::Relaxed,
+            );
+            let mut sequential = Ok(());
+            for (index, seg) in segments
+                .iter()
+                .enumerate()
+                .filter(|(_, seg)| seg.current <= seg.end)
+            {
+                sequential = fetch_range(
+                    self.client.clone(),
+                    url.clone(),
+                    file.clone(),
+                    progress.clone(),
+                    paused.clone(),
+                    control.clone(),
+                    events.clone(),
+                    total,
+                    seg.current,
+                    seg.end,
+                    started_at.clone(),
+                    self.speed_limit,
+                    self.global_speed_limit.clone(),
+                    self.queue_speed_limit.clone(),
+                    etag.clone(),
+                    last_modified.clone(),
+                    self.referer.clone(),
+                    self.cookie.clone(),
+                    self.max_retries,
+                    index,
+                    metadata.clone(),
+                    metadata_path_arc.clone(),
+                )
+                .await;
+                if sequential.is_err() {
+                    break;
+                }
+            }
+            result = sequential;
+            if matches!(
+                result,
+                Err(DownloadError::HttpStatus(
+                    reqwest::StatusCode::TOO_MANY_REQUESTS
+                ))
+            ) {
+                cancellable_retry_sleep(
+                    Duration::from_secs(1),
+                    &mut control,
+                    &paused,
+                    &progress,
+                    total,
+                    &events,
+                )
+                .await?;
+                progress.store(0, Ordering::Relaxed);
+                {
+                    let mut m = metadata.lock().await;
+                    m.downloaded_bytes = 0;
+                    m.segments = if let Some(size) = total {
+                        vec![SegmentState {
+                            start: 0,
+                            end: size.saturating_sub(1),
+                            current: 0,
+                        }]
+                    } else {
+                        Vec::new()
+                    };
+                    save_metadata_atomic(&meta_path, &m).await?;
+                }
+                {
+                    let mut guard = file.lock().await;
+                    guard.set_len(0).await?;
+                    guard.seek(std::io::SeekFrom::Start(0)).await?;
+                    drop(guard);
+                }
+                result = fetch_stream(
+                    self.client.clone(),
+                    url.clone(),
+                    file.clone(),
+                    progress.clone(),
+                    paused.clone(),
+                    control.clone(),
+                    events.clone(),
+                    total,
+                    started_at.clone(),
+                    self.speed_limit,
+                    self.global_speed_limit.clone(),
+                    self.queue_speed_limit.clone(),
+                    self.referer.clone(),
+                    self.cookie.clone(),
+                    self.max_retries,
+                    0,
+                    None,
+                    etag.clone(),
+                    last_modified.clone(),
+                    metadata.clone(),
+                    metadata_path_arc.clone(),
+                )
+                .await;
+            }
+        }
         if let Err(error) = result {
             if matches!(error, DownloadError::Cancelled) {
                 let _ = fs::remove_file(&partial).await;
@@ -815,12 +938,8 @@ impl DownloadEngine {
                     if attempt == self.max_retries {
                         return Err(DownloadError::HttpStatus(response.status()));
                     }
-                    let retry = response
-                        .headers()
-                        .get(reqwest::header::RETRY_AFTER)
-                        .and_then(|v| v.to_str().ok())
-                        .and_then(parse_retry_after)
-                        .unwrap_or_default();
+                    let retry = retry_delay(&response, attempt);
+                    drop(response);
                     cancellable_delay(retry, &mut control).await?;
                 }
                 Ok(response) => return Ok(response),
@@ -1284,12 +1403,19 @@ async fn fetch_range(
 }
 
 fn retry_delay(response: &reqwest::Response, attempt: u32) -> Duration {
-    response
+    if let Some(delay) = response
         .headers()
         .get(reqwest::header::RETRY_AFTER)
         .and_then(|v| v.to_str().ok())
         .and_then(parse_retry_after)
-        .unwrap_or_else(|| Duration::from_millis(100 * (1_u64 << attempt.min(8))))
+    {
+        return delay;
+    }
+    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        Duration::from_secs(1u64 << attempt.min(4))
+    } else {
+        Duration::from_millis(100 * (1_u64 << attempt.min(8)))
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1348,6 +1474,11 @@ async fn fetch_stream(
                 if attempt == max_retries {
                     return Err(DownloadError::HttpStatus(r.status()));
                 }
+                let delay = retry_delay(&r, attempt);
+                drop(r);
+                cancellable_retry_sleep(delay, &mut control, &paused, &progress, total, &events)
+                    .await?;
+                continue;
             }
             Ok(r) => return Err(DownloadError::HttpStatus(r.status())),
             Err(error) if attempt == max_retries => return Err(error),
