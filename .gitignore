@@ -11,9 +11,8 @@
 *.sqlite-wal
 *.sqlite-shm
 
-# Browser extension build/deps
+# Browser extension deps (dist/ is committed so unpacked loading works directly)
 /browser-extension/node_modules/
-/browser-extension/dist/
 
 # Logs & temporary files
 *.log

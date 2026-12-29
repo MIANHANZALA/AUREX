@@ -26,7 +26,7 @@ AUREX integrates with Chromium browsers via **Native Messaging** over a user-sco
    - Brave: `brave://extensions`
    - Vivaldi: `vivaldi://extensions`
 2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+3. Click **Load unpacked** and select the folder that **directly** contains `manifest.json` (do not select an outer wrapper folder created by ZIP extraction). Both `AUREX-Browser-Extension-1.0.0.zip` and the repository's `browser-extension/` folder include prebuilt `dist/` files ready for **Load unpacked**.
 
 ## 3. Register & Verify in AUREX
 
@@ -54,6 +54,7 @@ You do **not** need to edit JSON files or Windows Registry keys manually.
 
 ## Troubleshooting
 
+- **`Manifest file is missing or unreadable`:** The folder selected in **Load unpacked** does not directly contain `manifest.json` (common when ZIP extraction creates an extra nested subfolder). Open the extracted folder and select the inner folder where `manifest.json`, `popup.html`, and `dist/` sit side by side.
 - **`Host Ready` instead of `Connected`:** Click the AUREX extension toolbar icon once or start a download to complete the live extension-originated handshake.
 - **`Extension Not Installed`:** Confirm **AUREX Download Capture** is loaded and enabled in that specific browser.
 - **`Host Registration Error`:** Click **Fix Now** on the browser card.
